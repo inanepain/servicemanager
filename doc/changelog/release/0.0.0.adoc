@@ -5,3 +5,4 @@
 :version-label: Unconfirmed
 
 * *update*: To latest `Config`.
+* *update*: Store full config.

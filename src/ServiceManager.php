@@ -16,8 +16,6 @@
  *
  * @license  UNLICENSE
  * @license  https://unlicense.org/UNLICENSE UNLICENSE
- *
- * _version_ $version
  */
 
 declare(strict_types = 1);
@@ -30,15 +28,17 @@ use Inane\Config\ConfigAware\{
 use Inane\ServiceManager\Exception\NotFoundException;
 use Inane\Stdlib\{
     Array\OptionsInterface,
+    Exception\RuntimeException,
     Options};
 use Psr\Container\ContainerInterface;
+use ReflectionObject;
 
 use function call_user_func;
 
 /**
  * The ServiceManager class is responsible for managing and providing access to services.
  * It allows for the registration of services along with their respective factory functions and
- * supports caching to optimize service retrieval.
+ * supports caching to optimise service retrieval.
  *
  * @version 0.1.0
  */
@@ -66,16 +66,17 @@ class ServiceManager implements ContainerInterface {
     /**
      * Creates and initialises a new service manager instance with the given services.
      *
-     * @param OptionsInterface $services  A collection of services represented as a key-value mapping
-     *                                    where each key is the service name and the value is its associated function.
+     * @param OptionsInterface $config config
      *
      * @return static A newly created service manager instance populated with the provided services.
+     * @throws RuntimeException
      */
-    public static function createServiceManager(OptionsInterface $services): static {
+    public static function createServiceManager(OptionsInterface $config): static {
         $sm = new static();
+        $sm->config = $config;
         $sm->services = new Options();
 
-        foreach($services as $id => $function) {
+        foreach($config->{__CLASS__}?->services ?? $config->services ?? [] as $id => $function) {
             $sm->register($id, $function);
         }
 
@@ -102,11 +103,12 @@ class ServiceManager implements ContainerInterface {
      * @param callable     $factory A callable factory responsible for creating the service instance.
      *
      * @return void
+     * @throws RuntimeException
      */
     public function register(string $id, callable $factory): void {
         $this->services->set($id, [
             'factory' => $factory,
-            'result'  => null,
+            'instance'  => null,
         ]);
     }
 
@@ -124,13 +126,13 @@ class ServiceManager implements ContainerInterface {
     }
 
     /**
-     * Retrieves a service by its name.
+     * Retrieves a service by its id.
      *
      * A service is only built if it has not been cached. This method always returns the same instance of the service.
      *
      * @template T of object
      *
-     * @param class-string<T> $id The name of the service to retrieve.
+     * @param class-string<T> $id The id of the service to retrieve.
      *
      * @return T The cached instance of the service.
      *
@@ -138,15 +140,15 @@ class ServiceManager implements ContainerInterface {
      */
     public function get(string $id): mixed {
         if (!$this->has($id)) {
-            throw new NotFoundException("Service '{$id}' not found.");
+            throw new NotFoundException("Service '$id' not found.");
         }
 
-        if ($rst = $this->services->{$id}->result) return $rst;
+        if ($instance = $this->services->{$id}->instance) return $instance;
 
-        $rst = $this->build($id);
-        $this->services->{$id}->set('result', $rst);
+        $instance = $this->build($id);
+        $this->services->{$id}->set('instance', $instance);
 
-        return $rst;
+        return $instance;
     }
 
     /**
@@ -156,18 +158,28 @@ class ServiceManager implements ContainerInterface {
      *
      * @template T of object
      *
-     * @param class-string<T> $id The name of the service to build.
+     * @param class-string<T> $id The id of the service to build.
      *
-     * @return T The result of invoking the service's factory method.
+     * @return T The instance of invoking the service's factory method.
      *
      * @throws NotFoundException If the specified service is not found.
      */
     public function build(string $id): mixed {
         if (!$this->has($id)) {
-            throw new NotFoundException("Service '{$id}' not found.");
+            throw new NotFoundException("Service '$id' not found.");
         }
 
-        return call_user_func($this->services->{$id}->factory, $this); // Pass the service manager for dependency resolution
+        $object =  call_user_func($this->services->{$id}->factory, $this); // Pass the service manager for dependency resolution
+
+        $reflection = new ReflectionObject($object);
+        foreach($reflection->getAttributes() as $classAttribute) {
+            dd($this->config->{__CLASS__}->attributes);
+            if ($this->config->{__CLASS__}->attributes->has($classAttribute->getName())) {
+                $this->config->{__CLASS__}->attributes->get($classAttribute->getName())($object);
+            }
+        }
+
+        return $object;
     }
     #endregion Service Management
 }
