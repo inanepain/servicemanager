@@ -173,7 +173,6 @@ class ServiceManager implements ContainerInterface {
 
         $reflection = new ReflectionObject($object);
         foreach($reflection->getAttributes() as $classAttribute) {
-            dd($this->config->{__CLASS__}->attributes);
             if ($this->config->{__CLASS__}->attributes->has($classAttribute->getName())) {
                 $this->config->{__CLASS__}->attributes->get($classAttribute->getName())($object);
             }
