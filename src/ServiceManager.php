@@ -58,6 +58,13 @@ class ServiceManager implements ContainerInterface {
 
     //#region Properties
     /**
+     * instance
+     *
+     * @var static The ServiceManager instance
+     */
+    private static ServiceManager $instance;
+
+    /**
      * @var OptionsInterface<class-string, array> Services container
      */
     private OptionsInterface $services;
@@ -72,15 +79,29 @@ class ServiceManager implements ContainerInterface {
      * @throws RuntimeException
      */
     public static function createServiceManager(OptionsInterface $config): static {
-        $sm = new static();
-        $sm->config = $config;
-        $sm->services = new Options();
+        if (isset(static::$instance)) return static::$instance;
+
+        static::$instance = new static();
+        static::$instance->config = $config;
+        static::$instance->services = new Options();
 
         foreach($config->{__CLASS__}?->services ?? $config->services ?? [] as $id => $function) {
-            $sm->register($id, $function);
+            static::$instance->register($id, $function);
         }
 
-        return $sm;
+        return static::$instance;
+    }
+
+    /**
+     *  @static       getInstance
+     *
+     *
+     * @return static
+     *
+     * @throws RuntimeException
+     */
+    public static function getInstance(): static {
+        return static::$instance ?? static::$instance = static::createServiceManager(new Options());
     }
 
     /**
