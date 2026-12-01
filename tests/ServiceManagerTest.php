@@ -20,7 +20,7 @@
  * _version_ $version
  */
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace Inane\ServiceManager\Tests;
 
@@ -46,6 +46,22 @@ class NeedsValue { public function __construct(public ValueHolder $holder) {} }
  * Test case for verifying the functionality of the ServiceManager.
  */
 final class ServiceManagerTest extends TestCase {
+    protected Options $servicesConfig;
+
+    protected function getServiceConfig(): Options {
+        if (!isset($this->servicesConfig))
+            $this->servicesConfig = new Options([
+                ServiceManager::class => [
+                    'services' => [
+                        ValueHolder::class => static fn(ServiceManager $sm) => new ValueHolder(42),
+                        NeedsValue::class  => static fn(ServiceManager $sm) => new NeedsValue($sm->get(ValueHolder::class)),
+                    ],
+                ],
+            ]);
+
+        return $this->servicesConfig;
+    }
+
     /**
      * Tests the creation of a service manager and verifies that services are properly registered.
      *
@@ -55,12 +71,7 @@ final class ServiceManagerTest extends TestCase {
      * @throws JsonException If an error occurs during JSON decoding for service configuration.
      */
     public function testCreateServiceManagerRegistersServices(): void {
-        $services = new Options([
-            ValueHolder::class => static fn (ServiceManager $sm) => new ValueHolder(42),
-            NeedsValue::class  => static fn (ServiceManager $sm) => new NeedsValue($sm->get(ValueHolder::class)),
-        ]);
-
-        $sm = ServiceManager::createServiceManager($services);
+        $sm = ServiceManager::createServiceManager($this->getServiceConfig());
 
         self::assertTrue($sm->has(ValueHolder::class));
         self::assertTrue($sm->has(NeedsValue::class));
@@ -76,18 +87,14 @@ final class ServiceManagerTest extends TestCase {
      * @throws JsonException If an error occurs during JSON decoding for service configuration.
      */
     public function testGetCachesBuiltInstance(): void {
-        $services = new Options([
-            ValueHolder::class => static fn (ServiceManager $sm) => new ValueHolder(7),
-        ]);
-
-        $sm = ServiceManager::createServiceManager($services);
+        $sm = ServiceManager::createServiceManager($this->getServiceConfig());
 
         $a = $sm->get(ValueHolder::class);
         $b = $sm->get(ValueHolder::class);
 
         // Same cached instance
         self::assertSame($a, $b);
-        self::assertSame(7, $a->value);
+        self::assertSame(42, $a->value);
     }
 
     /**
@@ -104,18 +111,14 @@ final class ServiceManagerTest extends TestCase {
      * @throws JsonException If an error occurs during JSON decoding for service configuration.
      */
     public function testBuildAlwaysCreatesNewInstance(): void {
-        $services = new Options([
-            ValueHolder::class => static fn (ServiceManager $sm) => new ValueHolder(9),
-        ]);
-
-        $sm = ServiceManager::createServiceManager($services);
+        $sm = ServiceManager::createServiceManager($this->getServiceConfig());
 
         $a = $sm->build(ValueHolder::class);
         $b = $sm->build(ValueHolder::class);
 
         self::assertNotSame($a, $b);
-        self::assertSame(9, $a->value);
-        self::assertSame(9, $b->value);
+        self::assertSame(42, $a->value);
+        self::assertSame(42, $b->value);
     }
 
     /**
@@ -132,15 +135,10 @@ final class ServiceManagerTest extends TestCase {
      * @throws JsonException If an error occurs during JSON decoding for service configuration.
      */
     public function testFactoryReceivesServiceManagerForDependencyResolution(): void {
-        $services = new Options([
-            ValueHolder::class => static fn (ServiceManager $sm) => new ValueHolder(1234),
-            NeedsValue::class  => static fn (ServiceManager $sm) => new NeedsValue($sm->get(ValueHolder::class)),
-        ]);
-
-        $sm = ServiceManager::createServiceManager($services);
+        $sm = ServiceManager::createServiceManager($this->getServiceConfig());
 
         $needs = $sm->get(NeedsValue::class);
-        self::assertSame(1234, $needs->holder->value);
+        self::assertSame(42, $needs->holder->value);
     }
 
     /**
