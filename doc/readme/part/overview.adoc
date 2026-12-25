@@ -8,9 +8,13 @@ At its core, a `ServiceManager` is a registry of *services* identified by a stri
 The factory signature is intentionally simple:
 
 [source,php]
-====
+----
 function (\Inane\ServiceManager\ServiceManager $sm): mixed
-====
+----
+
+A factory must return an object.
+
+There is one shared `ServiceManager`, created by `createServiceManager()` or `getInstance()`. Do not instantiate it with `new`.
 
 Passing the `ServiceManager` to factories enables dependency resolution inside the factory (e.g. `$sm->get('config')`).
 
@@ -31,12 +35,17 @@ If a service name is not registered, `get()` and `build()` throw `Inane\ServiceM
 
 == API Summary
 
-* `ServiceManager::createServiceManager(OptionsInterface $services): static`
-  ** Convenience factory that registers each entry in an `OptionsInterface` mapping.
-* `register(string $name, callable $factory): void`
-  ** Registers a service factory under the given name.
-* `get(string $name): mixed`
+* `ServiceManager::createServiceManager(OptionsInterface $config): static`
+  ** Creates the shared instance and registers the services in `$config`. Once it exists, the existing instance is returned and `$config` is ignored.
+* `ServiceManager::getInstance(): static`
+  ** Returns the shared instance, creating an empty one if needed.
+* `register(string $id, callable $factory): void`
+  ** Registers a service factory under the given id.
+* `has(string $id): bool`
+  ** Checks whether a service is registered.
+* `get(string $id): mixed`
   ** Returns the cached service instance.
-* `build(string $name): mixed`
+* `build(string $id): mixed`
   ** Builds and returns a new service instance.
-
+* `getConfig(): OptionsInterface`
+  ** Returns the configuration.

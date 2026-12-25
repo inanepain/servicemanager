@@ -1,4 +1,4 @@
-= inanepain/servicemanager image:./icon.png[title=inanepain/stdlib,25]
+= inanepain/servicemanager image:./icon.png[title=inanepain/servicemanager,25]
 // tag::tagConfig[]
 :author: Philip Michael Raab
 :email: <philip@cathedral.co.za>

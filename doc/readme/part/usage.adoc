@@ -6,7 +6,7 @@
 Register a service with `register()` and fetch it with `get()`:
 
 [source,php]
-====
+----
 <?php
 
 declare(strict_types=1);
@@ -15,7 +15,7 @@ require_once 'vendor/autoload.php';
 
 use Inane\ServiceManager\ServiceManager;
 
-$sm = new ServiceManager();
+$sm = ServiceManager::getInstance();
 
 $sm->register('now', static fn (ServiceManager $sm) => new DateTimeImmutable('now'));
 
@@ -24,14 +24,14 @@ $b = $sm->get('now');
 
 // `get()` caches, so `$a` and `$b` are the same instance.
 var_dump($a === $b);
-====
+----
 
 == Transient services with `build()`
 
 Use `build()` when you want a new instance each time:
 
 [source,php]
-====
+----
 <?php
 
 declare(strict_types=1);
@@ -40,23 +40,23 @@ require_once 'vendor/autoload.php';
 
 use Inane\ServiceManager\ServiceManager;
 
-$sm = new ServiceManager();
+$sm = ServiceManager::getInstance();
 
-$sm->register('uuid', static fn (ServiceManager $sm) => bin2hex(random_bytes(16)));
+$sm->register('session', static fn (ServiceManager $sm) => new ArrayObject(['id' => bin2hex(random_bytes(16))]));
 
-$a = $sm->build('uuid');
-$b = $sm->build('uuid');
+$a = $sm->build('session');
+$b = $sm->build('session');
 
 // `build()` always invokes the factory.
 var_dump($a !== $b);
-====
+----
 
 == Factories can resolve dependencies
 
 Factories receive the `ServiceManager` instance, so they can depend on other services:
 
 [source,php]
-====
+----
 <?php
 
 declare(strict_types=1);
@@ -66,7 +66,7 @@ require_once 'vendor/autoload.php';
 use Inane\ServiceManager\ServiceManager;
 use Psr\Log\NullLogger;
 
-$sm = new ServiceManager();
+$sm = ServiceManager::getInstance();
 
 $sm->register('logger', static fn (ServiceManager $sm) => new NullLogger());
 
@@ -79,14 +79,15 @@ $sm->register('worker', static function (ServiceManager $sm) {
 });
 
 $worker = $sm->get('worker');
-====
+----
 
 == Bulk registration with `createServiceManager()`
 
-If you already have a mapping of service names to factories, you can create and populate a manager in one step.
+If you already have a mapping of service names to factories, you can create and populate the manager in one step.
+The mapping is read from the `services` key, either under `ServiceManager::class` or at the top level of the configuration.
 
 [source,php]
-====
+----
 <?php
 
 declare(strict_types=1);
@@ -96,15 +97,54 @@ require_once 'vendor/autoload.php';
 use Inane\ServiceManager\ServiceManager;
 use Inane\Stdlib\Options;
 
-$services = new Options([
-    'config' => static fn (ServiceManager $sm) => new Options(['env' => 'dev']),
-    'answer' => static fn (ServiceManager $sm) => 42,
+$config = new Options([
+    'services' => [
+        'settings' => static fn (ServiceManager $sm) => new Options(['env' => 'dev']),
+        'clock'    => static fn (ServiceManager $sm) => new DateTimeImmutable(),
+    ],
 ]);
 
-$sm = ServiceManager::createServiceManager($services);
+$sm = ServiceManager::createServiceManager($config);
 
-var_dump($sm->get('answer'));
-====
+var_dump($sm->get('settings')->env);
+----
+
+== Attribute hooks
+
+A callable can be run on every built object whose class has a given attribute.
+
+[source,php]
+----
+<?php
+
+declare(strict_types=1);
+
+require_once 'vendor/autoload.php';
+
+use Inane\ServiceManager\ServiceManager;
+use Inane\Stdlib\Options;
+
+#[Attribute]
+class Announce {}
+
+#[Announce]
+class Mailer {}
+
+$sm = ServiceManager::createServiceManager(new Options([
+    ServiceManager::class => [
+        'services'   => [
+            'mailer' => static fn (ServiceManager $sm) => new Mailer(),
+        ],
+        'attributes' => [
+            Announce::class => static fn (object $service) => print($service::class . PHP_EOL),
+        ],
+    ],
+]));
+
+$sm->get('mailer'); // Mailer
+----
+
+NOTE: If a built object's class has any attribute, the configuration must contain the `ServiceManager::class` -> `attributes` section.
 
 == Missing services
 

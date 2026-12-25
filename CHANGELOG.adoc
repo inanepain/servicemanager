@@ -26,6 +26,12 @@
 
 * *update*: To latest `Config`.
 * *update*: Store full config.
+* *breaking*: `ServiceManager` is now a shared instance; `createServiceManager` returns the existing one and takes the configuration, reading services from its `services` key.
+* *new*: `ServiceManager::getInstance` method.
+* *new*: Attribute hooks run on built objects, configured under `attributes`.
+* *update*: `ConfigAwareAttribute` injects the global config using `configKey: false`.
+* *update*: Factories must now return objects.
+* *update*: Requires PHP 8.6.
 
 :leveloffset!:
 :leveloffset: +2
