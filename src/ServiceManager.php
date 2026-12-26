@@ -9,7 +9,7 @@
  *
  * $Date$
  *
- * PHP version 8.5
+ * PHP version 8.6
  *
  * @author   Philip Michael Raab<philip@cathedral.co.za>
  * @package  inanepain\services
@@ -41,7 +41,7 @@ use function call_user_func;
  * It allows for the registration of services along with their respective factory functions and
  * supports caching to optimise service retrieval.
  *
- * @version 0.1.0
+ * @version $Version$
  */
 #[ConfigAwareAttribute(false)]
 class ServiceManager implements ContainerInterface {

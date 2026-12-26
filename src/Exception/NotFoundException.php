@@ -9,7 +9,7 @@
  *
  * $Date$
  *
- * PHP version 8.5
+ * PHP version 8.6
  *
  * @author Philip Michael Raab<philip@cathedral.co.za>
  * @package inanepain\services
@@ -30,7 +30,7 @@ use Psr\Container\NotFoundExceptionInterface;
  *
  * Required item not found.
  *
- * @version 0.1.0
+ * @version $Version$
  */
 class NotFoundException extends \Inane\Stdlib\Exception\NotFoundException implements NotFoundExceptionInterface {
     protected $code = 760;
